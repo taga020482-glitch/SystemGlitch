@@ -47,34 +47,48 @@ class MainActivity : AppCompatActivity() {
         }
 
         val title = TextView(this).apply {
-            text = "SYSTEM GLITCH 0x80070005"
+            text = "EYE - CRIMSON & GLITCH"
             textSize = 20f
             setTextColor(0xFFFF2A55.toInt())
-            setPadding(0, 0, 0, 36)
+            setPadding(0, 0, 0, 32)
         }
 
         val btnStart = Button(this).apply {
-            text = "Запустить вирус-глитч на экран"
+            text = "Запустить на рабочий стол"
             textSize = 15f
             setOnClickListener { checkAndStart() }
         }
 
         val btnStop = Button(this).apply {
-            text = "Остановить и очистить экран"
+            text = "Остановить и очистить"
             textSize = 14f
             setOnClickListener { stopService(Intent(this@MainActivity, GlitchService::class.java)) }
         }
 
-        val btnReset = Button(this).apply {
-            text = "Сбросить волну заново"
+        val btnModeBoth = Button(this).apply {
+            text = "Режим: 3D ASCII-Глаз + Вирус-Глитч"
             textSize = 13f
-            setOnClickListener { GlitchService.instance?.resetGlitch() }
+            setOnClickListener { GlitchService.instance?.setMode("both") }
+        }
+
+        val btnModeEye = Button(this).apply {
+            text = "Режим: Только 3D ASCII-Глаз"
+            textSize = 13f
+            setOnClickListener { GlitchService.instance?.setMode("eye") }
+        }
+
+        val btnModeGlitch = Button(this).apply {
+            text = "Режим: Только Ошибки и Щупальца"
+            textSize = 13f
+            setOnClickListener { GlitchService.instance?.setMode("glitch") }
         }
 
         layout.addView(title)
         layout.addView(btnStart)
         layout.addView(btnStop)
-        layout.addView(btnReset)
+        layout.addView(btnModeBoth)
+        layout.addView(btnModeEye)
+        layout.addView(btnModeGlitch)
         setContentView(layout)
     }
 
@@ -99,9 +113,9 @@ class GlitchService : Service() {
         var instance: GlitchService? = null
     }
 
-    fun resetGlitch() {
+    fun setMode(mode: String) {
         if (::web.isInitialized) {
-            web.evaluateJavascript("window.resetGlitch && window.resetGlitch()", null)
+            web.evaluateJavascript("window.setMode && window.setMode('$mode')", null)
         }
     }
 
@@ -121,7 +135,7 @@ class GlitchService : Service() {
         val chId = "glitch_ch"
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             getSystemService(NotificationManager::class.java).createNotificationChannel(
-                NotificationChannel(chId, "System Glitch", NotificationManager.IMPORTANCE_LOW)
+                NotificationChannel(chId, "Crimson Eye & Glitch", NotificationManager.IMPORTANCE_LOW)
             )
         }
 
@@ -131,7 +145,7 @@ class GlitchService : Service() {
         startForeground(
             3,
             NotificationCompat.Builder(this, chId)
-                .setContentTitle("System Glitch активен")
+                .setContentTitle("Eye - Crimson активен")
                 .setContentText("Нажми, чтобы остановить")
                 .setSmallIcon(android.R.drawable.ic_dialog_alert)
                 .addAction(android.R.drawable.ic_menu_close_clear_cancel, "СТОП", stopPending)
