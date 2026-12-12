@@ -54,7 +54,7 @@
       lidOpen: 0.88, blinkTimer: 2.5,
       threat: 0
     };
-    const asciiRamp = [' ', '.', ':', '-', '=', '+', '*', '#', '%', '@'];
+    const asciiRamp = " .:-=+*#%@".split("");
 
     function drawCrimsonAsciiEye(cx, cy, radiusX, radiusY, t, fullScreen) {
       if (!fullScreen) {
@@ -70,7 +70,7 @@
         ctx.fillStyle = '#ff4d6d';
         ctx.font = 'bold 10px monospace';
         ctx.textAlign = 'left';
-        ctx.fillText('● Eye - Crimson [144Hz]', bx + 8, by + 13);
+        ctx.fillText('Eye - Crimson [144Hz]', bx + 8, by + 13);
       }
 
       const stepX = fullScreen ? 8.5 : 6.2;
@@ -136,7 +136,118 @@
         }
       }
     }
-function drawCursorArrow(x, y, angle) {
+const errors = [
+      { title: 'dont_open.py - System Error', text: 'Error 0x80070005: Object refuses to be deleted.' },
+      { title: 'AndroidUI.exe', text: 'Critical process hijacked by crimson_eye.py' },
+      { title: 'Kernel32.dll', text: 'Memory corruption at 0x0000FF88. Access denied.' },
+      { title: 'FATAL EXCEPTION', text: 'Cursor Hook: ON [OVERDRIVE]' }
+    ];
+
+    let popups = [], tentacles = [], cursors = [], glitchStrips = [];
+    let elapsed = 0, spawnTimer = 0;
+
+    function spawnPopup(x, y) {
+      const err = errors[Math.floor(Math.random() * errors.length)];
+      const w = 220, h = 86;
+      popups.push({
+        x: Math.max(16, Math.min(W - w - 16, x)),
+        y: Math.max(230, Math.min(H - h - 45, y)),
+        w, h, title: err.title, text: err.text, shake: 1.0
+      });
+      if (popups.length > 18) popups.shift();
+      playErrorBeep();
+    }
+
+    function createTentacle(ox, oy) {
+      const segs = [];
+      for (let i = 0; i < 16; i++) segs.push({ x: ox, y: oy });
+      return { ox, oy, segs, targetX: W * 0.5, targetY: H * 0.65, huntTimer: 0, phase: Math.random() * 10 };
+    }
+
+    window.resetGlitch = () => {
+      popups = []; tentacles = []; cursors = []; glitchStrips = []; elapsed = 0;
+      spawnPopup(W * 0.5 - 110, H * 0.52);
+      for (let i = 0; i < 4; i++) tentacles.push(createTentacle(W * 0.5, H * 0.56));
+      for (let i = 0; i < 18; i++) {
+        cursors.push({
+          x: W * 0.5 + (Math.random() - 0.5) * 60,
+          y: H * 0.56 + (Math.random() - 0.5) * 60,
+          vx: (Math.random() - 0.5) * 6,
+          vy: (Math.random() - 0.5) * 6
+        });
+      }
+    };
+    window.resetGlitch();
+
+    window.onScreenTap = (tx, ty) => {
+      if (tx <= 5 && ty <= 5) return;
+
+      const eyeCx = W * 0.5;
+      const eyeCy = mode === 'eye' ? H * 0.48 : 145;
+      eye.targetYaw = Math.max(-0.7, Math.min(0.7, ((tx - eyeCx) / (W * 0.5)) * 0.7));
+      eye.targetPitch = Math.max(-0.6, Math.min(0.6, ((ty - eyeCy) / (H * 0.5)) * 0.6));
+      eye.targetPupil = 0.55;
+      eye.threat = 1.6;
+
+      if (mode !== 'eye') {
+        spawnPopup(tx - 110, Math.max(235, ty - 43));
+        tentacles.forEach(t => {
+          t.targetX = tx + (Math.random() - 0.5) * 50;
+          t.targetY = ty + (Math.random() - 0.5) * 50;
+          t.huntTimer = 2.0;
+        });
+      }
+    };
+
+    function drawWin7Popup(p) {
+      const sx = p.shake > 0 ? (Math.random() - 0.5) * 8 * p.shake : 0;
+      const sy = p.shake > 0 ? (Math.random() - 0.5) * 8 * p.shake : 0;
+      const x = p.x + sx, y = p.y + sy;
+
+      ctx.fillStyle = 'rgba(0,0,0,0.45)';
+      ctx.fillRect(x + 5, y + 6, p.w, p.h);
+      ctx.fillStyle = '#ece9d8';
+      ctx.fillRect(x, y, p.w, p.h);
+      ctx.strokeStyle = '#0054e3';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x, y, p.w, p.h);
+
+      const grad = ctx.createLinearGradient(x, y, x + p.w, y);
+      grad.addColorStop(0, '#0058e6');
+      grad.addColorStop(1, '#3a93ff');
+      ctx.fillStyle = grad;
+      ctx.fillRect(x + 2, y + 2, p.w - 4, 19);
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 10px sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText(p.title, x + 7, y + 14);
+
+      ctx.fillStyle = '#e81123';
+      ctx.fillRect(x + p.w - 19, y + 4, 15, 14);
+      ctx.fillStyle = '#fff';
+      ctx.fillText('X', x + p.w - 14, y + 14);
+
+      ctx.fillStyle = '#d92626';
+      ctx.beginPath();
+      ctx.arc(x + 20, y + 44, 10, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fff';
+      ctx.font = 'bold 12px sans-serif';
+      ctx.fillText('x', x + 16, y + 48);
+
+      ctx.fillStyle = '#111111';
+      ctx.font = '10px monospace';
+      const words = p.text.split(' ');
+      let line = '', ly = y + 36;
+      for (let w of words) {
+        if ((line + w).length > 25) {
+          ctx.fillText(line, x + 36, ly);
+          line = w + ' '; ly += 11;
+        } else line += w + ' ';
+      }
+      ctx.fillText(line, x + 36, ly);
+    }function drawCursorArrow(x, y, angle) {
       ctx.save();
       ctx.translate(x, y);
       ctx.rotate(angle);
@@ -189,7 +300,6 @@ function drawCursorArrow(x, y, angle) {
       ctx.clearRect(0, 0, W, H);
 
       if (mode === 'eye') {
-        // Огромный 3D ASCII-глаз на весь экран (прозрачный без рамки)
         drawCrimsonAsciiEye(W * 0.5, H * 0.48, W * 0.48, H * 0.34, elapsed, true);
       } else if (mode === 'both') {
         const rx = Math.min(W * 0.43, 165);
