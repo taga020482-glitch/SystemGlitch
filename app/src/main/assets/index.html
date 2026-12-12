@@ -25,7 +25,7 @@
     resize();
     window.addEventListener('resize', resize);
 
-    let mode = 'both';
+    let mode = 'eye';
     window.setMode = (m) => { mode = m; };
 
     let audioCtx = null;
@@ -47,41 +47,38 @@
       } catch (e) {}
     }
 
-    // Параметры 3D сферического ASCII-глаза (Eye - Crimson)
     const eye = {
       yaw: 0, pitch: 0,
       targetYaw: 0, targetPitch: 0,
       pupilScale: 1.0, targetPupil: 1.0,
-      lidOpen: 0.85, blinkTimer: 2.5,
+      lidOpen: 0.88, blinkTimer: 2.5,
       threat: 0
     };
     const asciiRamp = [' ', '.', ':', '-', '=', '+', '*', '#', '%', '@'];
 
-    function drawCrimsonAsciiEye(cx, cy, radiusX, radiusY, t) {
-      // Рамка ретро-окна "Eye - Crimson" вокруг глаза
-      const boxW = radiusX * 2.15, boxH = radiusY * 2.25;
-      const bx = cx - boxW * 0.5, by = cy - boxH * 0.5 - 10;
+    function drawCrimsonAsciiEye(cx, cy, radiusX, radiusY, t, fullScreen) {
+      if (!fullScreen) {
+        const boxW = radiusX * 2.15, boxH = radiusY * 2.25;
+        const bx = cx - boxW * 0.5, by = cy - boxH * 0.5 - 10;
+        ctx.fillStyle = 'rgba(8, 6, 10, 0.82)';
+        ctx.fillRect(bx, by, boxW, boxH);
+        ctx.strokeStyle = '#ff2a55';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(bx, by, boxW, boxH);
+        ctx.fillStyle = '#1f1018';
+        ctx.fillRect(bx + 1, by + 1, boxW - 2, 18);
+        ctx.fillStyle = '#ff4d6d';
+        ctx.font = 'bold 10px monospace';
+        ctx.textAlign = 'left';
+        ctx.fillText('● Eye - Crimson [144Hz]', bx + 8, by + 13);
+      }
 
-      ctx.fillStyle = 'rgba(8, 6, 10, 0.84)';
-      ctx.fillRect(bx, by, boxW, boxH);
-      ctx.strokeStyle = '#ff2a55';
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(bx, by, boxW, boxH);
-
-      // Шапка окна Eye - Crimson
-      ctx.fillStyle = '#1f1018';
-      ctx.fillRect(bx + 1, by + 1, boxW - 2, 18);
-      ctx.fillStyle = '#ff4d6d';
-      ctx.font = 'bold 10px monospace';
-      ctx.textAlign = 'left';
-      ctx.fillText('● Eye - Crimson [144Hz]', bx + 8, by + 13);
-
-      // Рендер 3D-сферы глаза по сетке ASCII-глифов
-      const stepX = 6.2, stepY = 7.8;
+      const stepX = fullScreen ? 8.5 : 6.2;
+      const stepY = fullScreen ? 10.5 : 7.8;
       const cols = Math.floor((radiusX * 2) / stepX);
-      const rows = Math.floor((radiusY * 1.9) / stepY);
+      const rows = Math.floor((radiusY * 1.95) / stepY);
 
-      ctx.font = 'bold 8px monospace';
+      ctx.font = fullScreen ? 'bold 11px monospace' : 'bold 8px monospace';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
 
@@ -93,174 +90,53 @@
         for (let c = -cols * 0.5; c <= cols * 0.5; c++) {
           const nx = (c * stepX) / radiusX;
 
-          // Миндалевидный разрез век (анатомия глаза)
           const lidCurve = (1 - nx * nx) * eye.lidOpen;
           if (Math.abs(ny) > lidCurve || Math.abs(nx) > 1.0) continue;
 
           const r2 = nx * nx + ny * ny;
           if (r2 > 1.05) continue;
 
-          // 3D-нормаль на сфере глазного яблока
           const z = Math.sqrt(Math.max(0.01, 1.05 - r2));
-          // Поворот нормали по yaw / pitch (куда смотрит глаз)
           const rx1 = nx * cosY - z * sinY;
           const rz1 = nx * sinY + z * cosY;
           const ry2 = ny * cosP - rz1 * sinP;
           const rz2 = ny * sinP + rz1 * cosP;
 
-          // Угол от центра зрачка
           const ang = Math.atan2(ry2, rx1);
           const rad = Math.hypot(rx1, ry2) / Math.max(0.45, eye.pupilScale);
 
-          // Тень от верхнего и нижнего века + объёмное затенение
           const lidShadow = 1.0 - Math.pow(Math.abs(ny) / Math.max(0.05, lidCurve), 2.5) * 0.65;
           const sphereShade = Math.max(0.15, rz2) * lidShadow;
 
           let color = '#e8e8ec';
           let lum = sphereShade;
 
-          if (rad < 0.22) {
-            // Глубокий чёрный зрачок с бликом
-            const spec = Math.hypot(rx1 + 0.08, ry2 + 0.08) < 0.055;
+          if (rad < 0.23) {
+            const spec = Math.hypot(rx1 + 0.08, ry2 + 0.08) < 0.06;
             if (spec) { color = '#ffffff'; lum = 1.0; }
-            else { color = '#12080c'; lum = 0.25; }
-          } else if (rad < 0.48) {
-            // Алая готическая радужка с радиальными прожилками
-            const fibers = 0.65 + 0.35 * Math.sin(ang * 22 + Math.sin(rad * 18 + t * 2) * 1.5);
-            const ring = rad > 0.43 ? 0.4 : 1.0;
+            else { color = '#0a0406'; lum = 0.35; }
+          } else if (rad < 0.50) {
+            const fibers = 0.65 + 0.35 * Math.sin(ang * 24 + Math.sin(rad * 18 + t * 2) * 1.5);
+            const ring = rad > 0.45 ? 0.4 : 1.0;
             lum = fibers * ring * sphereShade * 1.15;
             color = lum > 0.55 ? '#ff2a55' : '#a80024';
           } else {
-            // Белок глаза с красными капиллярами по краям
             const vein = Math.sin(ang * 9 + rad * 12) * Math.cos(ang * 5 - rad * 8);
             if (rad > 0.72 && vein > 0.68) {
               color = '#c9184a';
               lum = 0.75 * sphereShade;
             } else {
-              color = lum > 0.55 ? '#f5f5f7' : '#7a7a85';
+              color = lum > 0.55 ? '#f5f5f7' : '#8a8a96';
             }
           }
 
           const charIdx = Math.min(asciiRamp.length - 1, Math.max(1, Math.floor(lum * asciiRamp.length)));
           ctx.fillStyle = color;
-          ctx.fillText(asciiRamp[charIdx], cx + c * stepX, cy + 4 + r * stepY);
+          ctx.fillText(asciiRamp[charIdx], cx + c * stepX, cy + r * stepY);
         }
       }
     }
-    const errors = [
-      { title: 'dont_open.py - System Error', text: 'Error 0x80070005: Object refuses to be deleted.' },
-      { title: 'AndroidUI.exe', text: 'Critical process hijacked by crimson_eye.py' },
-      { title: 'Kernel32.dll', text: 'Memory corruption at 0x0000FF88. Access denied.' },
-      { title: 'FATAL EXCEPTION', text: 'Cursor Hook: ON [OVERDRIVE]' }
-    ];
-
-    let popups = [], tentacles = [], cursors = [], glitchStrips = [];
-    let elapsed = 0, spawnTimer = 0;
-
-    function spawnPopup(x, y) {
-      const err = errors[Math.floor(Math.random() * errors.length)];
-      const w = 220, h = 86;
-      popups.push({
-        x: Math.max(16, Math.min(W - w - 16, x)),
-        y: Math.max(230, Math.min(H - h - 45, y)),
-        w, h, title: err.title, text: err.text, shake: 1.0
-      });
-      if (popups.length > 18) popups.shift();
-      playErrorBeep();
-    }
-
-    function createTentacle(ox, oy) {
-      const segs = [];
-      for (let i = 0; i < 16; i++) segs.push({ x: ox, y: oy });
-      return { ox, oy, segs, targetX: W * 0.5, targetY: H * 0.65, huntTimer: 0, phase: Math.random() * 10 };
-    }
-
-    window.resetGlitch = () => {
-      popups = []; tentacles = []; cursors = []; glitchStrips = []; elapsed = 0;
-      spawnPopup(W * 0.5 - 110, H * 0.52);
-      for (let i = 0; i < 4; i++) tentacles.push(createTentacle(W * 0.5, H * 0.56));
-      for (let i = 0; i < 18; i++) {
-        cursors.push({
-          x: W * 0.5 + (Math.random() - 0.5) * 60,
-          y: H * 0.56 + (Math.random() - 0.5) * 60,
-          vx: (Math.random() - 0.5) * 6,
-          vy: (Math.random() - 0.5) * 6
-        });
-      }
-    };
-    window.resetGlitch();
-
-    window.onScreenTap = (tx, ty) => {
-      if (tx <= 5 && ty <= 5) return;
-
-      // Поворот 3D-глаза в точку касания и хищное сужение зрачка!
-      const eyeCx = W * 0.5;
-      const eyeCy = mode === 'eye' ? H * 0.42 : 145;
-      eye.targetYaw = Math.max(-0.65, Math.min(0.65, ((tx - eyeCx) / (W * 0.5)) * 0.65));
-      eye.targetPitch = Math.max(-0.55, Math.min(0.55, ((ty - eyeCy) / (H * 0.5)) * 0.55));
-      eye.targetPupil = 0.58;
-      eye.threat = 1.5;
-
-      if (mode !== 'eye') {
-        spawnPopup(tx - 110, Math.max(235, ty - 43));
-        tentacles.forEach(t => {
-          t.targetX = tx + (Math.random() - 0.5) * 50;
-          t.targetY = ty + (Math.random() - 0.5) * 50;
-          t.huntTimer = 2.0;
-        });
-      }
-    };
-
-    function drawWin7Popup(p) {
-      const sx = p.shake > 0 ? (Math.random() - 0.5) * 8 * p.shake : 0;
-      const sy = p.shake > 0 ? (Math.random() - 0.5) * 8 * p.shake : 0;
-      const x = p.x + sx, y = p.y + sy;
-
-      ctx.fillStyle = 'rgba(0,0,0,0.45)';
-      ctx.fillRect(x + 5, y + 6, p.w, p.h);
-      ctx.fillStyle = '#ece9d8';
-      ctx.fillRect(x, y, p.w, p.h);
-      ctx.strokeStyle = '#0054e3';
-      ctx.lineWidth = 2;
-      ctx.strokeRect(x, y, p.w, p.h);
-
-      const grad = ctx.createLinearGradient(x, y, x + p.w, y);
-      grad.addColorStop(0, '#0058e6');
-      grad.addColorStop(1, '#3a93ff');
-      ctx.fillStyle = grad;
-      ctx.fillRect(x + 2, y + 2, p.w - 4, 19);
-
-      ctx.fillStyle = '#ffffff';
-      ctx.font = 'bold 10px sans-serif';
-      ctx.textAlign = 'left';
-      ctx.fillText(p.title, x + 7, y + 14);
-
-      ctx.fillStyle = '#e81123';
-      ctx.fillRect(x + p.w - 19, y + 4, 15, 14);
-      ctx.fillStyle = '#fff';
-      ctx.fillText('X', x + p.w - 14, y + 14);
-
-      ctx.fillStyle = '#d92626';
-      ctx.beginPath();
-      ctx.arc(x + 20, y + 44, 10, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#fff';
-      ctx.font = 'bold 12px sans-serif';
-      ctx.fillText('×', x + 16, y + 48);
-
-      ctx.fillStyle = '#111111';
-      ctx.font = '10px monospace';
-      const words = p.text.split(' ');
-      let line = '', ly = y + 36;
-      for (let w of words) {
-        if ((line + w).length > 25) {
-          ctx.fillText(line, x + 36, ly);
-          line = w + ' '; ly += 11;
-        } else line += w + ' ';
-      }
-      ctx.fillText(line, x + 36, ly);
-    }
-    function drawCursorArrow(x, y, angle) {
+function drawCursorArrow(x, y, angle) {
       ctx.save();
       ctx.translate(x, y);
       ctx.rotate(angle);
@@ -289,7 +165,6 @@
       const scale = dt * 60;
       elapsed += dt;
 
-      // Обновление анимации 3D-глаза (моргание, движение зрачка)
       if (eye.threat > 0) {
         eye.threat -= dt;
       } else {
@@ -308,20 +183,19 @@
         eye.lidOpen = Math.max(0.02, eye.lidOpen - 0.25 * scale);
         if (eye.lidOpen <= 0.03) eye.blinkTimer = 2.6 + Math.random() * 2.5;
       } else {
-        eye.lidOpen += (0.86 - eye.lidOpen) * 0.18 * scale;
+        eye.lidOpen += (0.88 - eye.lidOpen) * 0.18 * scale;
       }
 
       ctx.clearRect(0, 0, W, H);
 
-      // 1. Отрисовка 3D ASCII-глаза (вверху или по центру в режиме 'eye')
-      if (mode === 'both' || mode === 'eye') {
+      if (mode === 'eye') {
+        // Огромный 3D ASCII-глаз на весь экран (прозрачный без рамки)
+        drawCrimsonAsciiEye(W * 0.5, H * 0.48, W * 0.48, H * 0.34, elapsed, true);
+      } else if (mode === 'both') {
         const rx = Math.min(W * 0.43, 165);
-        const ry = rx * 0.52;
-        const cy = mode === 'eye' ? H * 0.42 : 145;
-        drawCrimsonAsciiEye(W * 0.5, cy, rx, ry, elapsed);
+        drawCrimsonAsciiEye(W * 0.5, 145, rx, rx * 0.52, elapsed, false);
       }
 
-      // 2. Отрисовка окон ошибок и щупалец
       if (mode === 'both' || mode === 'glitch') {
         spawnTimer += dt;
         if (spawnTimer > 0.9 && popups.length < 18) {
