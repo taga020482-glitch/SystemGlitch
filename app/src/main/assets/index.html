@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <style>
+    * { margin: 0; padding: 0; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: transparent !important; }
+    canvas { display: block; width: 100%; height: 100%; }
+  </style>
+</head>
+<body>
+  <canvas id="c"></canvas>
+  <script>
+    const canvas = document.getElementById('c');
+    const ctx = canvas.getContext('2d');
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    let W = window.innerWidth, H = window.innerHeight;
+
+    function resize() {
+      W = window.innerWidth; H = window.innerHeight;
+      canvas.width = W * dpr; canvas.height = H * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    resize();
+    window.addEventListener('resize', resize);
+
+    let audioCtx = null;
+    function playErrorBeep() {
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(160, audioCtx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(95, audioCtx.currentTime + 0.14);
+        gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.15);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.15);
+      } catch (e) {}
+    }
+
+    const errors = [
+      { title: 'dont_open.py - System Error', text: 'Error 0x80070005: Object refuses to be deleted.' },
+      { title: 'AndroidUI.exe', text: 'Critical process hijacked by unknown thread.' },
+      { title: 'Kernel32.dll', text: 'Memory corruption at 0x0000FF88. Access denied.' },
+      { title: 'FATAL EXCEPTION', text: 'System cannot terminate cursor_swarm.py' }
+    ];
+
+    let popups = [];
+    let tentacles = [];
+    let cursors = [];
+    let glitchStrips = [];
+    let elapsed = 0;
+    let spawnTimer = 0;
+    function spawnPopup(x, y) {
+      const err = errors[Math.floor(Math.random() * errors.length)];
+      const w = 230, h = 92;
+      popups.push({
+        x: Math.max(16, Math.min(W - w - 16, x)),
+        y: Math.max(45, Math.min(H - h - 45, y)),
+        w, h,
+        title: err.title,
+        text: err.text,
+        shake: 1.0
+      });
+      if (popups.length > 26) popups.shift();
+      playErrorBeep();
+    }
+
+    function createTentacle(ox, oy) {
+      const segs = [];
+      for (let i = 0; i < 18; i++) segs.push({ x: ox, y: oy });
+      return {
+        ox, oy, segs,
+        targetX: W * 0.5,
+        targetY: H * 0.5,
+        huntTimer: 0,
+        phase: Math.random() * 10
+      };
+    }
+
+    window.resetGlitch = () => {
+      popups = [];
+      tentacles = [];
+      cursors = [];
+      glitchStrips = [];
+      elapsed = 0;
+      spawnPopup(W * 0.5 - 115, H * 0.35);
+      for (let i = 0; i < 5; i++) tentacles.push(createTentacle(W * 0.5, H * 0.4));
+      for (let i = 0; i < 24; i++) {
+        cursors.push({
+          x: W * 0.5 + (Math.random() - 0.5) * 60,
+          y: H * 0.4 + (Math.random() - 0.5) * 60,
+          vx: (Math.random() - 0.5) * 6,
+          vy: (Math.random() - 0.5) * 6
+        });
+      }
+    };
+    window.resetGlitch();
+
+    window.onScreenTap = (tx, ty) => {
+      if (tx <= 5 && ty <= 5) return;
+      spawnPopup(tx - 115 + (Math.random() - 0.5) * 40, ty - 46 + (Math.random() - 0.5) * 40);
+      tentacles.forEach(t => {
+        t.targetX = tx + (Math.random() - 0.5) * 50;
+        t.targetY = ty + (Math.random() - 0.5) * 50;
+        t.huntTimer = 2.2;
+      });
+      cursors.forEach(c => {
+        const a = Math.atan2(ty - c.y, tx - c.x) + (Math.random() - 0.5) * 0.6;
+        c.vx += Math.cos(a) * 7;
+        c.vy += Math.sin(a) * 7;
+      });
+    };
+
+    function drawWin7Popup(p) {
+      const sx = p.shake > 0 ? (Math.random() - 0.5) * 8 * p.shake : 0;
+      const sy = p.shake > 0 ? (Math.random() - 0.5) * 8 * p.shake : 0;
+      const x = p.x + sx, y = p.y + sy;
+
+      ctx.fillStyle = 'rgba(0,0,0,0.45)';
+      ctx.fillRect(x + 5, y + 6, p.w, p.h);
+
+      ctx.fillStyle = '#ece9d8';
+      ctx.fillRect(x, y, p.w, p.h);
+      ctx.strokeStyle = '#0054e3';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x, y, p.w, p.h);
+
+      const grad = ctx.createLinearGradient(x, y, x + p.w, y);
+      grad.addColorStop(0, '#0058e6');
+      grad.addColorStop(1, '#3a93ff');
+      ctx.fillStyle = grad;
+      ctx.fillRect(x + 2, y + 2, p.w - 4, 20);
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 10px sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText(p.title, x + 7, y + 15);
+
+      ctx.fillStyle = '#e81123';
+      ctx.fillRect(x + p.w - 20, y + 4, 16, 15);
+      ctx.fillStyle = '#fff';
+      ctx.fillText('X', x + p.w - 15, y + 15);
+
+      ctx.fillStyle = '#d92626';
+      ctx.beginPath();
+      ctx.arc(x + 22, y + 46, 11, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fff';
+      ctx.font = 'bold 13px sans-serif';
+      ctx.fillText('×', x + 18, y + 50);
+
+      ctx.fillStyle = '#111111';
+      ctx.font = '10px monospace';
+      const words = p.text.split(' ');
+      let line = '', ly = y + 38;
+      for (let w of words) {
+        if ((line + w).length > 26) {
+          ctx.fillText(line, x + 40, ly);
+          line = w + ' '; ly += 12;
+        } else line += w + ' ';
+      }
+      ctx.fillText(line, x + 40, ly);
+
+      ctx.fillStyle = '#f4f4f4';
+      ctx.fillRect(x + p.w * 0.5 - 26, y + p.h - 22, 52, 16);
+      ctx.strokeStyle = '#707070';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x + p.w * 0.5 - 26, y + p.h - 22, 52, 16);
+      ctx.fillStyle = '#000';
+      ctx.fillText('OK', x + p.w * 0.5 - 8, y + p.h - 10);
+        }
+        function drawCursorArrow(x, y, angle) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(0, 15);
+      ctx.lineTo(4, 11);
+      ctx.lineTo(7, 17);
+      ctx.lineTo(9, 16);
+      ctx.lineTo(6, 10);
+      ctx.lineTo(11, 10);
+      ctx.closePath();
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      ctx.strokeStyle = '#000000';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    let lastTime = performance.now();
+    function loop(now) {
+      requestAnimationFrame(loop);
+      const dt = Math.min((now - lastTime) / 1000, 0.05);
+      lastTime = now;
+      const scale = dt * 60;
+      elapsed += dt;
+
+      spawnTimer += dt;
+      if (spawnTimer > 0.85 && popups.length < 22) {
+        spawnTimer = 0;
+        const last = popups[popups.length - 1] || { x: W * 0.3, y: H * 0.3 };
+        let nx = last.x + 18, ny = last.y + 22;
+        if (nx > W - 240 || ny > H - 140) {
+          nx = 20 + Math.random() * (W - 260);
+          ny = 60 + Math.random() * (H - 180);
+        }
+        spawnPopup(nx, ny);
+      }
+
+      if (Math.random() < 0.25) {
+        glitchStrips.push({
+          x: Math.random() * W,
+          y: Math.random() * H,
+          w: 40 + Math.random() * 140,
+          h: 3 + Math.random() * 8,
+          color: Math.random() < 0.5 ? 'rgba(0,255,136,0.55)' : 'rgba(255,42,85,0.55)',
+          life: 0.12
+        });
+      }
+
+      ctx.clearRect(0, 0, W, H);
+
+      for (let p of popups) {
+        if (p.shake > 0) p.shake = Math.max(0, p.shake - dt * 3);
+        drawWin7Popup(p);
+      }
+
+      const anchor = popups[popups.length - 1] || { x: W * 0.5, y: H * 0.4, w: 0, h: 0 };
+      for (let t of tentacles) {
+        t.ox += (anchor.x + anchor.w * 0.5 - t.ox) * 0.08 * scale;
+        t.oy += (anchor.y + anchor.h * 0.5 - t.oy) * 0.08 * scale;
+
+        if (t.huntTimer > 0) t.huntTimer -= dt;
+        else if (Math.random() < 0.03 * scale) {
+          t.targetX = 30 + Math.random() * (W - 60);
+          t.targetY = 60 + Math.random() * (H - 120);
+        }
+
+        const head = t.segs[t.segs.length - 1];
+        const waveX = Math.cos(elapsed * 4 + t.phase) * 28;
+        const waveY = Math.sin(elapsed * 3.5 + t.phase) * 28;
+        head.x += ((t.targetX + waveX) - head.x) * 0.06 * scale;
+        head.y += ((t.targetY + waveY) - head.y) * 0.06 * scale;
+
+        const segLen = 13;
+        for (let i = t.segs.length - 2; i >= 0; i--) {
+          const cur = t.segs[i], next = t.segs[i + 1];
+          const a = Math.atan2(cur.y - next.y, cur.x - next.x);
+          cur.x = next.x + Math.cos(a) * segLen;
+          cur.y = next.y + Math.sin(a) * segLen;
+        }
+        t.segs[0].x = t.ox;
+        t.segs[0].y = t.oy;
+        for (let i = 1; i < t.segs.length; i++) {
+          const prev = t.segs[i - 1], cur = t.segs[i];
+          const a = Math.atan2(cur.y - prev.y, cur.x - prev.x);
+          cur.x = prev.x + Math.cos(a) * segLen;
+          cur.y = prev.y + Math.sin(a) * segLen;
+        }
+
+        for (let i = 0; i < t.segs.length; i++) {
+          const s = t.segs[i];
+          const ratio = 1 - i / t.segs.length;
+          ctx.fillStyle = i % 2 === 0 ? '#00ff88' : '#111111';
+          ctx.font = `bold ${Math.floor(10 + ratio * 7)}px monospace`;
+          ctx.fillText(i % 3 === 0 ? '#' : '@', s.x, s.y);
+        }
+        const tip = t.segs[t.segs.length - 1];
+        const pre = t.segs[t.segs.length - 2];
+        drawCursorArrow(tip.x, tip.y, Math.atan2(tip.y - pre.y, tip.x - pre.x) + Math.PI * 0.7);
+      }
+
+      for (let c of cursors) {
+        const cx = anchor.x + anchor.w * 0.5;
+        const cy = anchor.y + anchor.h * 0.5;
+        c.vx += (cx - c.x) * 0.002 * scale + (Math.random() - 0.5) * 0.6 * scale;
+        c.vy += (cy - c.y) * 0.002 * scale + (Math.random() - 0.5) * 0.6 * scale;
+        c.vx *= Math.pow(0.95, scale);
+        c.vy *= Math.pow(0.95, scale);
+        c.x = Math.max(10, Math.min(W - 20, c.x + c.vx * scale));
+        c.y = Math.max(30, Math.min(H - 30, c.y + c.vy * scale));
+        drawCursorArrow(c.x, c.y, Math.atan2(c.vy, c.vx) + Math.PI * 0.7);
+      }
+
+      for (let i = glitchStrips.length - 1; i >= 0; i--) {
+        const g = glitchStrips[i];
+        g.life -= dt;
+        if (g.life <= 0) { glitchStrips.splice(i, 1); continue; }
+        ctx.fillStyle = g.color;
+        ctx.fillRect(g.x, g.y, g.w, g.h);
+      }
+    }
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
